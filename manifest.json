@@ -7,6 +7,23 @@
     "owner": "tescophil",
     "category": "LiveTV",
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-samsungtv/main/assets/logo.png",
-    "versions": []
+    "versions": [
+      {
+        "version": "1.0.0.12",
+        "changelog": "First release of the Samsung TV plugin, built on the design of the Pluto TV and Plex TV plugins.\n\n- Samsung TV Plus's free live channels in Jellyfin Live TV. The UK by default, with 29 other regions to choose from. DRM-protected channels are left out.\n- Each channel reaches Jellyfin as one continuous stream, so it plays and records natively, with subtitles saved next to recordings where a channel has them.\n- A guide with the show, season and episode taken apart, so series recordings work.\n- A stream check that hides channels that don't really stream video.\n- The duplicate check shared with the BBC, Pluto TV and Plex TV plugins: channels one of them already has working are left out here. It works without changing the settings of the other plugins. A built-in list covers channels that go by another name, such as Manchester City and Man City 24/7.\n- The same settings page as the other TV plugins.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-samsungtv/releases/download/v1.0.0/samsung-tv_1.0.0.12.zip",
+        "checksum": "caaf1fc12e77051ab4275fdcfb310935",
+        "timestamp": "2026-12-29T19:36:09Z"
+      },
+      {
+        "version": "1.0.0.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\nFirst release of the Samsung TV plugin, built on the design of the Pluto TV and Plex TV plugins.\n\n- Samsung TV Plus's free live channels in Jellyfin Live TV. The UK by default, with 29 other regions to choose from. DRM-protected channels are left out.\n- Each channel reaches Jellyfin as one continuous stream, so it plays and records natively, with subtitles saved next to recordings where a channel has them.\n- A guide with the show, season and episode taken apart, so series recordings work.\n- A stream check that hides channels that don't really stream video.\n- The duplicate check shared with the BBC, Pluto TV and Plex TV plugins: channels one of them already has working are left out here. It works without changing the settings of the other plugins. A built-in list covers channels that go by another name, such as Manchester City and Man City 24/7.\n- The same settings page as the other TV plugins.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-samsungtv/releases/download/v1.0.0/samsung-tv_1.0.0.11.zip",
+        "checksum": "4f2874674e5a7f0b1284ac6d71acf135",
+        "timestamp": "2026-12-29T19:36:09Z"
+      }
+    ]
   }
 ]
