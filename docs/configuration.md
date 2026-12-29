@@ -1,0 +1,65 @@
+# Settings
+
+Open **Dashboard > Plugins > Samsung TV**. Status, Channels and Log show by default; **Show advanced**
+adds Duplicates, Lineup, Guide, Stream checks, Playback and Sources.
+
+## Channels
+
+The table lists every channel in the lineups of your regions, and with All regions on, the channels of every other
+region (Available until ticked); the Region column and filter show which lineup listed each one. Tick or untick channels to include or
+exclude them; numbers can be typed in the No. column when channel numbers are on. Changes wait for the next guide
+refresh (Refresh Channels) and are listed as pending until Jellyfin picks them up. Statuses: Working, Hidden (kept
+failing its check), Duplicate (left out by the duplicate check), Available (not ticked), Failing, Pending check.
+
+## Duplicates
+
+| Setting | Default | |
+| --- | --- | --- |
+| Leave out channels another tuner already has | on | |
+| Priority | `BBC`, `Pluto`, `Plex`, `Samsung` | Highest first, matched against tuner names and addresses. `*` = every other tuner. |
+| Only leave a channel out when the other copy works | on | Off: a higher-priority copy always wins. |
+| Name matching | Strict | Loose also ignores TV/Channel/The and allows one name to start the other. |
+| Also match similar names when they show the same programmes | on | Similar name and 70% or more of the programmes the same, at any time: left out. The same name is always a duplicate. |
+| Same channel, other name | built-in list | `name here = name there`, one per line, for channels another tuner lists under a name that can't be matched. |
+| Always keep / Always leave out | empty | One channel name per line. |
+
+The list of skipped channels, with the reason for each, is at the top of the tab. Changes apply at the next
+Refresh Channels.
+
+## Lineup
+
+**Your regions**, one region code per line: `gb` (the UK) by default. Channels of your regions are included by default.
+Regions: ae, at, au, be, br, ca, ch, de, dk, eg, es, fi, fr, gb, ie, in, it, kr, lu, mx, nl, no, nz, ph, pt, sa, se, sg, th, us.
+
+**All regions** (off by default) also lists the channels of every other region, about 5,000, as Available.
+
+Also on this tab: channel numbers (off, Samsung's own or sequential, with an offset), group overrides (`regex => Group`) and exclude
+filters for groups and channel names.
+
+## Guide
+
+| Setting | Default | |
+| --- | --- | --- |
+| Hours of guide | 28 | From now. The guide holds about two days; hours past its end get placeholders. |
+| Placeholder length | 60 minutes | For time without a guide. |
+| Programme pictures | off | On makes Jellyfin's Refresh Guide much slower on small servers. |
+| Refresh Jellyfin's guide after each channel refresh | on | |
+
+## Stream checks
+
+Turn checks on or off, hide failing channels, how many failures in a row before hiding (2) and how many channels are
+checked at once (3), and the most requests a minute they make (120). The optional ffmpeg check is slower and not needed.
+
+## Playback
+
+Video mode: **Copy** (default, almost no CPU) or re-encode everything to **720p** / **1080p** for servers whose
+transcoder struggles when the picture size changes. **Save subtitles with recordings** (on).
+
+## Sources
+
+The addresses of the channel list, the guide and the streams, the User-Agent, the server URL override and a stream
+capture switch for troubleshooting. Blank fields use the built-in addresses. **Test saved sources** reads the channel
+list and guide and checks one channel's stream.
+
+If many channels fail their check and you use a DNS blocker such as AdGuard or Pi-hole, allow `jmp2.uk` and
+`samsungcloud.tv`, and look in its log for what else it blocks while a channel is opened.

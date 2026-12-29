@@ -1,0 +1,12 @@
+[
+  {
+    "guid": "f6b3f22c-f481-434b-b501-b94d283e0019",
+    "name": "Samsung TV",
+    "description": "Fetches Samsung TV Plus's free live channels and guide inside Jellyfin, serves the M3U/XMLTV, repackages each stream so Jellyfin records natively, hides channels that are not really streaming video, and leaves out channels your other tuners already have.",
+    "overview": "Samsung TV Plus's free live channels and guide for Live TV, with stream health checks and a duplicate check.",
+    "owner": "tescophil",
+    "category": "LiveTV",
+    "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-samsungtv/main/assets/logo.png",
+    "versions": []
+  }
+]
