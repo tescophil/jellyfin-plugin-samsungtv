@@ -113,6 +113,12 @@ Changing the default only affects new installs. If you already have the plugin, 
    `https://raw.githubusercontent.com/tescophil/jellyfin-plugin-samsungtv/main/manifest.json`.
 2. **Catalog**, find **Samsung TV** under Live TV, install it, and restart Jellyfin.
 
+**Want the other plugins too?** Use this address instead, in the same place. It lists Samsung TV together with BBC TV, Pluto TV, Plex TV, Now and Next, Stream Monitor and WhisperSubs, so one repository covers them all ([jellyfin-plugins](https://github.com/tescophil/jellyfin-plugins)):
+
+```
+https://raw.githubusercontent.com/tescophil/jellyfin-plugins/main/manifest.json
+```
+
 That's all: the plugin adds itself to Live TV, and within a few minutes the channels and guide appear. Manual install
 and building from source are in [docs/installation.md](docs/installation.md).
 
