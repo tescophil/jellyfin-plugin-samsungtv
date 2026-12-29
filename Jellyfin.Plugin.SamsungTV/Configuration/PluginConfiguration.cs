@@ -107,9 +107,6 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>User-Agent sent with every request.</summary>
     public string UserAgent { get; set; } = string.Empty;
 
-    /// <summary>Most requests a minute the stream checks make.</summary>
-    public int RequestsPerMinute { get; set; } = 120;
-
     /// <summary>
     /// Manual group overrides, one per line: <c>regex =&gt; Group name</c>. The regex is matched against the
     /// channel name; the first matching line wins. Example: <c>(?i)^(Mayday|Wildest) =&gt; Documentaries</c>.

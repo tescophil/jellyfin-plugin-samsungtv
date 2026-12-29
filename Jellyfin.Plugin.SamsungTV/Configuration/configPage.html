@@ -619,10 +619,9 @@
                             <label class="inputLabel inputLabelUnfocused" for="CheckConcurrency">Channels checked at once</label>
                             <input id="CheckConcurrency" is="emby-input" type="number" min="1" max="16" />
                         </div>
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="RequestsPerMinute">Most requests a minute for the checks</label>
-                            <input id="RequestsPerMinute" is="emby-input" type="number" min="10" max="480" />
-                            <div class="fieldDescription">Each check makes about three. The checks go slower by themselves while someone is watching.</div>
+                        <div class="fieldDescription" style="margin-bottom:1em">
+                            The stream service allows only a few channels to be opened at a time, so checking them all takes about four seconds
+                            a channel. Channels left out as duplicates aren't checked.
                         </div>
                         <div class="fieldDescription">
                             Checks run with the scheduled task "Refresh Samsung TV channels and check streams"
@@ -640,8 +639,8 @@
                             Samsung has no public service for its channels, so the plugin reads the lists that Matt Huisman publishes at
                             i.mjh.nz. Leave a field blank to use the built-in default (shown in grey), which also tries the copy on GitHub
                             when i.mjh.nz doesn't answer. Use <b>Test saved sources</b> to check the saved values.
-                            A DNS blocker such as AdGuard or Pi-hole can block the streams: allow <code>jmp2.uk</code> and
-                            <code>samsungcloud.tv</code> if many channels fail their check.
+                            A DNS blocker such as AdGuard or Pi-hole can block the streams: allow <code>jmp2.uk</code>, <code>samsungtv.plus</code>
+                            and <code>samsungcloud.tv</code> if channels fail with "connection refused".
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="ChannelsUrl">Channel list</label>
@@ -1554,7 +1553,7 @@
             // ---------- settings ----------
             var sourceFields = ['ChannelsUrl', 'GuideUrl', 'StreamUrl', 'UserAgent'];
             var textFields = ['Regions', 'ServerBaseUrl', 'VideoMode', 'ExcludeGroups', 'ExcludeChannels', 'CategoryRules', 'DuplicatePriority', 'DuplicateMatching', 'DuplicateSameChannels', 'DuplicateAlwaysKeep', 'DuplicateAlwaysSkip'].concat(sourceFields);
-            var numFields = { GuideHours: 28, RequestsPerMinute: 120, PlaceholderMinutes: 60, FailureThreshold: 2, CheckConcurrency: 3 };
+            var numFields = { GuideHours: 28, PlaceholderMinutes: 60, FailureThreshold: 2, CheckConcurrency: 3 };
             var boolFields = ['FetchAllRegions', 'HealthChecksEnabled', 'DeepCheckWithFfmpeg', 'TreatEndlistAsFailure', 'ExcludeFailingChannels', 'RefreshJellyfinGuide', 'SaveRecordingSubtitles', 'CaptureStreams', 'GuideProgrammePictures', 'DuplicateCheck', 'DuplicateRequireWorking', 'DuplicateCompareSchedules'];
 
             function syncNumberOptions() { el('numberOptions').classList.toggle('ptv-off', !el('ShowChannelNumbers').checked); }

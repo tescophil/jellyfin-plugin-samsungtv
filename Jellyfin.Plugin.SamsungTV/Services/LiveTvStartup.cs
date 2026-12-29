@@ -29,6 +29,7 @@ public class LiveTvStartup : IHostedService
     {
         Activity.Add(ActivityKind.Info, "Plugin started");
         _registrar.Ensure();
+        _service.ShareChannels();
         LiveSubtitles.ShareChannels("SamsungTV", s => Addresses(s, _subtitles.Showable()), s => Addresses(s, _subtitles.Listed()));
         if (Plugin.Instance != null)
         {

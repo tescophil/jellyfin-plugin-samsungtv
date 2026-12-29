@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.SamsungTV.ScheduledTasks;
 
 /// <summary>
-/// Keeps the channel list and stream health fresh, updates the guide, then works out the duplicates. Runs at startup
+/// Keeps the channel list and stream health fresh, updates the guide and works out the duplicates. Runs at startup
 /// and every day at 5am.
 /// </summary>
 public class RefreshTask : IScheduledTask
@@ -49,7 +49,7 @@ public class RefreshTask : IScheduledTask
     public string Key => TaskKey;
 
     public string Description =>
-        "Fetches the Samsung TV channel list, checks that each channel is really streaming video, updates the guide and leaves out channels another tuner already has.";
+        "Fetches the Samsung TV channel list, updates the guide, leaves out channels another tuner already has and checks that the others are really streaming video.";
 
     public string Category => "Live TV";
 

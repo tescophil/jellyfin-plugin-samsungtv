@@ -106,6 +106,41 @@ public class SamsungTests
     [InlineData("", "gb")]
     public void RegionsAreRead(string text, string codes) => Assert.Equal(codes, string.Join(",", ChannelStore.ParseRegions(text)));
 
+    [Fact]
+    public async Task TheGateKeepsToTheLimit_AndLetsAViewerPastTheChecks()
+    {
+        var window = TimeSpan.FromMilliseconds(600);
+        var gate = new OpenGate { Window = window };
+        var times = new List<DateTime>();
+        async Task Pass(bool check)
+        {
+            await gate.WaitAsync(check, CancellationToken.None);
+            lock (times)
+            {
+                times.Add(DateTime.UtcNow);
+            }
+        }
+
+        var started = DateTime.UtcNow;
+        var checks = Enumerable.Range(0, 8).Select(_ => Pass(true)).ToList();
+        await Task.WhenAll(checks.Take(3));
+        await Pass(false);
+        Assert.True(DateTime.UtcNow - started < window / 2, "the viewer had to wait");
+        await Task.WhenAll(checks);
+        var sorted = times.Order().ToList();
+        Assert.All(Enumerable.Range(0, sorted.Count - 4), i => Assert.True(sorted[i + 4] - sorted[i] >= window * 0.9));
+    }
+
+    [Fact]
+    public async Task ARefusalClosesTheGate()
+    {
+        var gate = new OpenGate();
+        gate.Close(TimeSpan.FromMilliseconds(100));
+        var started = DateTime.UtcNow;
+        await gate.WaitAsync(false, CancellationToken.None);
+        Assert.InRange((DateTime.UtcNow - started).TotalSeconds, 1, 3);
+    }
+
     private static MemoryStream Plain(string text)
     {
         var bytes = Encoding.UTF8.GetBytes(text);

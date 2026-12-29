@@ -104,7 +104,8 @@ Changing the default only affects new installs. If you already have the plugin, 
 
 - **Jellyfin 12.x or 10.11.x.** Each release has two builds; the plugin repository picks the right one.
 - Channels must be available where the server is.
-- If you use a DNS blocker such as AdGuard or Pi-hole, allow `jmp2.uk` and `samsungcloud.tv` if many channels fail their check.
+- If you use a DNS blocker such as AdGuard or Pi-hole, allow `jmp2.uk`, `samsungtv.plus` and
+  `samsungcloud.tv`: a blocked address shows as "connection refused" in the Last problem column.
 
 ## Install
 

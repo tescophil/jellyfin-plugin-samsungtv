@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
+using System.Text.RegularExpressions;
 using Jellyfin.Plugin.SamsungTV.Configuration;
 using Jellyfin.Plugin.SamsungTV.Models;
 using Jellyfin.Plugin.Shared.LiveTvDedupe;
@@ -30,6 +31,8 @@ public class SamsungService
     private readonly ILogger<SamsungService> _logger;
     private readonly SemaphoreSlim _run = new(1, 1);
     private int _rechecking;
+    private volatile bool _lineupReady;
+    private volatile bool _comparing;
 
     public SamsungService(
         SamsungClient client,
@@ -167,20 +170,29 @@ public class SamsungService
                 _logger.LogWarning(ex, "Could not save channel logos");
             }
 
-            if (runHealthChecks && cfg.HealthChecksEnabled && included.Count > 0)
-            {
-                Phase = "Checking streams";
-                await RunHealthChecksAsync(included, run, progress, ct).ConfigureAwait(false);
-            }
-
-            // Before the duplicate check, which compares what similarly named channels show.
+            // The duplicate check compares what similarly named channels show, so the guide comes first.
             Phase = "Downloading the TV guide";
-            progress.Report(90);
+            progress.Report(6);
             GuideUpdated = await _guide.UpdateAsync(ct).ConfigureAwait(false) > 0;
 
             Phase = "Looking for channels other tuners already have";
-            progress.Report(94);
+            progress.Report(8);
             await RunDuplicateCheckAsync(included, cfg, run, false, ct).ConfigureAwait(false);
+            _lineupReady = true;
+            progress.Report(10);
+
+            // Opening streams is slow (see OpenGate), so channels left out as duplicates aren't checked.
+            var skipped = _store.GetSkipped();
+            var toCheck = included.Where(c => !skipped.ContainsKey(c.Key)).ToList();
+            if (runHealthChecks && cfg.HealthChecksEnabled && toCheck.Count > 0)
+            {
+                Phase = "Checking streams";
+                await RunHealthChecksAsync(toCheck, run, progress, ct).ConfigureAwait(false);
+
+                // Shares what the checks found with the other plugins, and catches changes there in the meantime.
+                Phase = "Looking for channels other tuners already have";
+                await RunDuplicateCheckAsync(included, cfg, run, true, ct).ConfigureAwait(false);
+            }
 
             run.Finished = DateTimeOffset.UtcNow;
             _store.SetRun(run);
@@ -224,13 +236,28 @@ public class SamsungService
     /// the last refresh count. When it takes longer than a moment it carries on in the background and Jellyfin gets the
     /// last result. Does nothing during a refresh, which ends with a check of its own.
     /// </summary>
-    public async Task RecheckDuplicatesAsync(CancellationToken ct)
+    /// <returns>False while the very first refresh hasn't worked out the channels yet; Jellyfin is asked to come back after it.</returns>
+    public async Task<bool> RecheckDuplicatesAsync(CancellationToken ct)
     {
+        // On the very first refresh, wait until it is known which channels to leave out: without this, Jellyfin would get every
+        // duplicate too. The check itself can be what is asking (see below), so while it runs the answer is "not yet".
+        for (var i = 0; i < 180 && FirstRunBusy() && !_comparing; i++)
+        {
+            await Task.Delay(500, ct).ConfigureAwait(false);
+        }
+
+        if (FirstRunBusy())
+        {
+            return false;
+        }
+
+        bool FirstRunBusy() => IsRunning && !_lineupReady && _store.GetRunInfo().LastRun == null;
+
         // Reading the other tuners' channels can make Jellyfin ask for this plugin's list again; that nested request
         // must not wait for this check.
         if (IsRunning || Interlocked.CompareExchange(ref _rechecking, 1, 0) != 0)
         {
-            return;
+            return true;
         }
 
         var check = Task.Run(async () =>
@@ -269,6 +296,8 @@ public class SamsungService
         {
             Activity.Add(ActivityKind.Info, "The duplicate check is taking a while, so Jellyfin got the channel list from the last check");
         }
+
+        return true;
     }
 
     /// <summary>Tells the other plugins about changed duplicate settings, so they needn't wait for the next refresh.</summary>
@@ -315,9 +344,46 @@ public class SamsungService
     /// </summary>
     private async Task RunDuplicateCheckAsync(List<SamsungChannel> included, PluginConfiguration cfg, RunSummary run, bool recheck, CancellationToken ct)
     {
+        _comparing = true;
+        try
+        {
+            await CompareAsync(included, cfg, run, recheck, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _comparing = false;
+        }
+    }
+
+    /// <summary>
+    /// Tells the other plugins which channels this one has and that it gives way to them, before they can ask. Without it
+    /// they open every channel of the same name here to see if it works, which soon gets this server refused.
+    /// </summary>
+    public void ShareChannels()
+    {
+        try
+        {
+            var cfg = Plugin.Instance!.Configuration;
+            var skipped = _store.GetSkipped();
+            var ours = ToShare(_store.GetViews(cfg).Where(v => v.Included).Select(v => v.Channel).ToList(), cfg);
+            foreach (var c in ours.Where(c => skipped.ContainsKey(c.Key)))
+            {
+                (c.LeftOut, c.Published) = (c.Published, false);
+            }
+
+            _dedupe.Publish(ours, cfg.RegisteredTunerId, DedupeSettingsOf(cfg));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not share the channels with the other plugins");
+        }
+    }
+
+    private List<DedupeChannel> ToShare(List<SamsungChannel> included, PluginConfiguration cfg)
+    {
         var health = _store.GetHealth();
         var otherNames = OtherNames(cfg);
-        var ours = included.Select(c => new DedupeChannel
+        return included.Select(c => new DedupeChannel
         {
             Key = c.Key,
             Name = otherNames.GetValueOrDefault(ChannelDedupe.Compact(ChannelDedupe.Clean(c.Name, false)), c.Name),
@@ -325,7 +391,11 @@ public class SamsungService
             Working = health.TryGetValue(c.Key, out var h) && h.LastChecked != null ? h.Healthy : null,
             Published = !ChannelStore.IsHidden(cfg, health, c.Key)
         }).ToList();
+    }
 
+    private async Task CompareAsync(List<SamsungChannel> included, PluginConfiguration cfg, RunSummary run, bool recheck, CancellationToken ct)
+    {
+        var ours = ToShare(included, cfg);
         var settings = DedupeSettingsOf(cfg);
         if (!settings.Enabled)
         {
@@ -389,18 +459,12 @@ public class SamsungService
         using var gate = new SemaphoreSlim(Math.Clamp(cfg.CheckConcurrency, 1, 16));
         var done = 0;
         var total = channels.Count;
-        var slower = 0;
 
         await Task.WhenAll(channels.Select(async channel =>
         {
             await gate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
-                if (ActiveStreams.List().Count > 0 && Interlocked.Exchange(ref slower, 1) == 0)
-                {
-                    Activity.Add(ActivityKind.Refresh, "Someone is watching, so the stream checks go slower");
-                }
-
                 var trace = new StringBuilder();
                 var (ok, error) = await CheckWithRetryAsync(channel, cfg, trace, subtitles.GetOrAdd(channel.Key, k => NewScan(k)), ct).ConfigureAwait(false);
                 var clean = error == null ? null : SamsungClient.Sanitize(error);
@@ -422,7 +486,8 @@ public class SamsungService
             {
                 gate.Release();
                 var n = Interlocked.Increment(ref done);
-                progress.Report(5 + (85.0 * n / total));
+                Phase = $"Checking streams ({n} of {total})";
+                progress.Report(10 + (85.0 * n / total));
             }
         })).ConfigureAwait(false);
 
@@ -496,6 +561,15 @@ public class SamsungService
             _logger.LogWarning("{Note} Most common problems: {Errors}", run.Note, string.Join("; ", run.TopErrors.Select(e => $"{e.Key} x{e.Value}")));
         }
 
+        // A DNS blocker answers with an address that refuses every connection.
+        var refusing = all.Values.Select(v => Regex.Match(v.Error ?? string.Empty, @"refused \(([^:)]+)")).Where(m => m.Success)
+            .GroupBy(m => m.Groups[1].Value).OrderByDescending(g => g.Count()).ToList();
+        if (refusing.Count > 0)
+        {
+            Activity.Add(ActivityKind.Warning, "Connections refused by " + string.Join(", ", refusing.Take(5).Select(g => $"{g.Key} ({g.Count()} channels)"))
+                + ". If you use a DNS blocker such as AdGuard or Pi-hole, allow it there");
+        }
+
         var names = channels.GroupBy(c => c.Key).ToDictionary(g => g.Key, g => g.First().Name);
         foreach (var (key, result) in all.Where(kv => !kv.Value.Ok)
                      .OrderBy(kv => names.GetValueOrDefault(kv.Key, kv.Key), StringComparer.OrdinalIgnoreCase))
@@ -511,7 +585,7 @@ public class SamsungService
 
     /// <summary>A scan for one channel's check. It looks for words in a WebVTT track unless some were seen lately.</summary>
     private SubtitleScan NewScan(string key) =>
-        new() { ReadText = _subtitles.NeedsText(key, DateTime.UtcNow), BeforeRequest = c => _client.WaitToCheckAsync(1, c) };
+        new() { ReadText = _subtitles.NeedsText(key, DateTime.UtcNow) };
 
     /// <summary>"Empty playlist"-type answers and timeouts get one more try a couple of seconds later.</summary>
     private async Task<(bool Ok, string? Error)> CheckWithRetryAsync(
@@ -519,17 +593,13 @@ public class SamsungService
     {
         try
         {
-            // A check reads two playlists and often a key; ffmpeg then reads the playlist and key again, twice at most.
-            var requests = cfg.DeepCheckWithFfmpeg ? 6 : 3;
-            await _client.WaitToCheckAsync(requests, ct).ConfigureAwait(false);
-            var url = SamsungClient.StreamUrl(channel);
+            var url = await _client.OpenAsync(channel, true, ct).ConfigureAwait(false);
             var result = await _checker.CheckAsync(url, cfg.TreatEndlistAsFailure, cfg.DeepCheckWithFfmpeg, ct, trace, subtitles).ConfigureAwait(false);
             if (!result.Ok && result.Error != null && IsRetryable(result.Error))
             {
                 await Task.Delay(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
-                // After a 429 this waits until the pause is over.
-                await _client.WaitToCheckAsync(requests, ct).ConfigureAwait(false);
                 trace.AppendLine("--- first attempt: " + result.Error + " -> retrying ---");
+                url = await _client.OpenAsync(channel, true, ct).ConfigureAwait(false);
                 result = await _checker.CheckAsync(url, cfg.TreatEndlistAsFailure, cfg.DeepCheckWithFfmpeg, ct, trace, subtitles).ConfigureAwait(false);
             }
 
@@ -537,7 +607,7 @@ public class SamsungService
         }
         catch (HttpRequestException ex)
         {
-            return (false, "network error: " + ex.Message);
+            return (false, ex.StatusCode == null ? "network error: " + ex.Message : ex.Message);
         }
     }
 

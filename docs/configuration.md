@@ -48,7 +48,8 @@ filters for groups and channel names.
 ## Stream checks
 
 Turn checks on or off, hide failing channels, how many failures in a row before hiding (2) and how many channels are
-checked at once (3), and the most requests a minute they make (120). The optional ffmpeg check is slower and not needed.
+checked at once (3). Only a few channels can be opened at a time,
+so allow about four seconds a channel. Channels left out as duplicates aren't checked. The optional ffmpeg check is slower and not needed.
 
 ## Playback
 
@@ -61,5 +62,5 @@ The addresses of the channel list, the guide and the streams, the User-Agent, th
 capture switch for troubleshooting. Blank fields use the built-in addresses. **Test saved sources** reads the channel
 list and guide and checks one channel's stream.
 
-If many channels fail their check and you use a DNS blocker such as AdGuard or Pi-hole, allow `jmp2.uk` and
-`samsungcloud.tv`, and look in its log for what else it blocks while a channel is opened.
+If many channels fail their check and you use a DNS blocker such as AdGuard or Pi-hole, allow `jmp2.uk`,
+`samsungtv.plus` and `samsungcloud.tv`, and look in its log for what else it blocks while a channel is opened.

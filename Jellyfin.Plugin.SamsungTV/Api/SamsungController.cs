@@ -114,8 +114,8 @@ public class SamsungController : ControllerBase
         }
 
         await _service.EnsureChannelsAsync(ct).ConfigureAwait(false);
-        await _service.RecheckDuplicatesAsync(ct).ConfigureAwait(false);
-        return Content(_builder.BuildM3u(BaseUrl(), Cfg), "audio/x-mpegurl", Encoding.UTF8);
+        var ready = await _service.RecheckDuplicatesAsync(ct).ConfigureAwait(false);
+        return Content(ready ? _builder.BuildM3u(BaseUrl(), Cfg) : "#EXTM3U\n", "audio/x-mpegurl", Encoding.UTF8);
     }
 
     [HttpGet("guide.xml")]
@@ -268,8 +268,24 @@ public class SamsungController : ControllerBase
             return;
         }
 
-        // The address stays the same, and opens a new session of the channel each time.
-        Task<string> GetUrl(bool fresh, CancellationToken token) => Task.FromResult(SamsungClient.StreamUrl(channel));
+        // Open the channel before answering, so a problem gives Jellyfin a clean error. Each time after that is a new session.
+        string? firstUrl;
+        try
+        {
+            firstUrl = await _client.OpenAsync(channel, false, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or UriFormatException or InvalidOperationException)
+        {
+            _logger.LogWarning("Could not open {Channel}: {Error}", channel.Name, ex.Message);
+            Activity.Add(ActivityKind.Warning, "Could not open the stream: " + ex.Message, channel.Name);
+            Response.StatusCode = StatusCodes.Status502BadGateway;
+            return;
+        }
+
+        async Task<string> GetUrl(bool fresh, CancellationToken token) =>
+            Interlocked.Exchange(ref firstUrl, null) is { } first && !fresh
+                ? first
+                : await _client.OpenAsync(channel, false, token).ConfigureAwait(false);
 
         var name = channel.Name;
         Response.StatusCode = StatusCodes.Status200OK;
@@ -572,7 +588,18 @@ public class SamsungController : ControllerBase
 
             var channel = region.Channels[0];
             var url = SamsungClient.StreamUrl(channel);
-            var (works, error) = await _checker.CheckAsync(url, Cfg.TreatEndlistAsFailure, false, ct).ConfigureAwait(false);
+            var works = false;
+            string? error;
+            try
+            {
+                var opened = await _client.OpenAsync(channel, false, ct).ConfigureAwait(false);
+                (works, error) = await _checker.CheckAsync(opened, Cfg.TreatEndlistAsFailure, false, ct).ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex)
+            {
+                error = ex.Message;
+            }
+
             ok &= works;
             lines.Add($"Stream of {channel.Name} ({url}): " + (works ? "OK" : "FAILED - " + SamsungClient.Sanitize(error ?? "unknown problem")
                 + ". If other channels fail too, check that a DNS blocker such as AdGuard or Pi-hole isn't blocking it"));

@@ -17,12 +17,20 @@ If i.mjh.nz doesn't answer, the channels and guide come from the copy in the
 ## Channel refresh (startup, daily 5am)
 
 1. Read the channel list and keep your regions; DRM-protected channels are left out. "Powered by ..." is cut from names.
-2. Check each ticked channel's stream: master playlist, media playlist, then the start of the newest segment, which must
-   hold a video stream. Channels failing twice in a row are hidden. A pacer keeps the checks to 120 requests a minute (60
-   while someone is watching).
-3. Download the guide of each region that has ticked channels, to `<jellyfin data>/samsungtv/guide.json`.
-4. Duplicate check (below).
+2. Download the guide of each region that has ticked channels, to `<jellyfin data>/samsungtv/guide.json`.
+3. Duplicate check (below).
+4. Check the stream of each ticked channel that isn't a duplicate: master playlist, media playlist, then the start of the
+   newest segment, which must hold a video stream. Channels failing twice in a row are hidden. Then the duplicate check runs
+   again, sharing the results.
 5. Start Jellyfin's Refresh Guide.
+
+## The limit on opening channels
+
+`jmp2.uk` allows about five requests in ten seconds from one address and then refuses everything (HTTP 429) for ten more.
+`Services/OpenGate.cs` makes every request to it wait for a turn: four in eleven seconds at most, of which stream checks use
+three, so that opening a channel during a refresh doesn't have to wait long. Only opening a channel counts; the stream itself
+comes from the channel's own servers. When Jellyfin starts, the plugin tells the other TV plugins straight away that it gives
+way to them (`<jellyfin data>/livetv-dedupe/samsung.json`), so they don't open its channels to see if they work.
 
 ## Guide titles
 

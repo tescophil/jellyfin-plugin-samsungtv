@@ -25,8 +25,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             CaptureFolder = "samsungtv-capture",
             Sanitize = SamsungClient.Sanitize,
             VideoMode = () => Plugin.Instance?.Configuration.VideoMode,
-            CaptureStreams = () => Plugin.Instance?.Configuration.CaptureStreams == true,
-            TooManyRequests = SamsungClient.TooManyRequests
+            CaptureStreams = () => Plugin.Instance?.Configuration.CaptureStreams == true
         });
         serviceCollection.AddSingleton<StreamRemuxer>();
         serviceCollection.AddSingleton(new SubtitleStore(() => Plugin.Instance?.StateFile("subtitles.json")));

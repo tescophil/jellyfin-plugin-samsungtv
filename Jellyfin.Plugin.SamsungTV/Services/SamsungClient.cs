@@ -24,12 +24,17 @@ public sealed record SamsungRegion(string Code, string Name, List<SamsungChannel
 /// </summary>
 public partial class SamsungClient
 {
-    /// <summary>Most requests a minute for stream checks while a stream is running.</summary>
-    private const int ChecksWhileWatching = 60;
+    /// <summary>The turn every stream waits for before it is opened.</summary>
+    private static readonly OpenGate Gate = new();
 
-    /// <summary>Spreads out the stream checks, which all start at the same address.</summary>
-    private static readonly RequestPacer Pacer = new(
-        () => Math.Clamp(Cfg.RequestsPerMinute, 10, 480), () => ActiveStreams.List().Count > 0, ChecksWhileWatching);
+    /// <summary>Doesn't follow redirects: where the stream address points is all that is wanted from it.</summary>
+    private static readonly HttpClient Opener = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+    })
+    {
+        Timeout = TimeSpan.FromSeconds(20)
+    };
 
     private readonly IHttpClientFactory _httpFactory;
     private readonly ILogger<SamsungClient> _logger;
@@ -57,22 +62,6 @@ public partial class SamsungClient
 
     [GeneratedRegex(@"(?i)\b(key|token|jwt|sid|session_?id|psid|ifa|did|device_?id|hdnts|hdntl|signature|policy)=[^&\s""']+")]
     private static partial Regex Secrets();
-
-    // ---------------------------------------------------------------- pacing
-
-    /// <summary>Waits for a stream check's turn.</summary>
-    /// <param name="requests">How many requests the check makes.</param>
-    /// <param name="ct">Stops the wait.</param>
-    public Task WaitToCheckAsync(int requests, CancellationToken ct) => Pacer.WaitAsync(requests, true, ct);
-
-    /// <summary>A stream or check was refused for asking too often: stop the checks for a minute.</summary>
-    public static void TooManyRequests()
-    {
-        if (Pacer.TooMany())
-        {
-            Activity.Add(ActivityKind.Warning, "There were too many requests: the stream checks wait a minute");
-        }
-    }
 
     // ---------------------------------------------------------------- downloads
 
@@ -287,12 +276,59 @@ public partial class SamsungClient
     // ---------------------------------------------------------------- streams
 
     /// <summary>
-    /// The channel's stream address. It redirects to a new session of the channel's HLS stream each time it is opened.
+    /// The channel's address in the stream service, which redirects to a new session of the channel's HLS stream each time.
     /// </summary>
     public static string StreamUrl(SamsungChannel channel) =>
         Pick(Cfg.StreamUrl, SamsungDefaults.StreamUrl)
             .Replace("{slug}", Uri.EscapeDataString(channel.Slug), StringComparison.OrdinalIgnoreCase)
             .Replace("{id}", Uri.EscapeDataString(channel.Key), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Opens a new session of a channel and returns the address of its HLS stream. The service refuses a client that asks too
+    /// often, so this waits for its turn, and tries again when it is refused all the same.
+    /// </summary>
+    /// <param name="channel">The channel.</param>
+    /// <param name="check">Whether it is for a stream check, which gives way to somebody opening a channel.</param>
+    /// <param name="ct">Stops the wait.</param>
+    public async Task<string> OpenAsync(SamsungChannel channel, bool check, CancellationToken ct)
+    {
+        var url = StreamUrl(channel);
+        var host = new Uri(url).Host;
+        for (var attempt = 1; ; attempt++)
+        {
+            await Gate.WaitAsync(check, ct).ConfigureAwait(false);
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
+            HttpResponseMessage answer;
+            try
+            {
+                answer = await Opener.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+            {
+                throw new HttpRequestException($"{host} didn't answer", ex);
+            }
+
+            using var resp = answer;
+            if (resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            {
+                Gate.Close(resp.Headers.RetryAfter?.Delta);
+                _logger.LogDebug("{Host} refused {Channel}: too many requests (try {Attempt})", host, channel.Name, attempt);
+                if (attempt < 4)
+                {
+                    continue;
+                }
+            }
+
+            if ((int)resp.StatusCode is >= 300 and < 400 && resp.Headers.Location is { } to)
+            {
+                return new Uri(new Uri(url), to).AbsoluteUri;
+            }
+
+            return resp.IsSuccessStatusCode ? url
+                : throw new HttpRequestException($"HTTP {(int)resp.StatusCode} from {host}", null, resp.StatusCode);
+        }
+    }
 
     private static string? Str(JsonElement e, string name)
     {
