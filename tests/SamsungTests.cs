@@ -160,4 +160,23 @@ public class SamsungTests
         Assert.Null(GuideImages.PageLogo("secret", null));
         Assert.Null(GuideImages.PageLogo("secret", "not an address"));
     }
+
+    /// <summary>Samsung's logo resizer refuses everyone, so logos come from the original it was given.</summary>
+    [Theory]
+    [InlineData("https://tvpdotcomdynamiclogopeu.samsungcloud.tv/resize?url=https://tvpnlogopeu.samsungcloud.tv/a/GB1SQUARE.png&h=250", "https://tvpnlogopeu.samsungcloud.tv/a/GB1SQUARE.png")]
+    [InlineData("https://tvpdotcomdynamiclogopus.samsungcloud.tv/resize?h=250&url=https%3A%2F%2Ftvpnlogopus.samsungcloud.tv%2Fa%2FUS1.png", "https://tvpnlogopus.samsungcloud.tv/a/US1.png")]
+    [InlineData("https://tvpnlogopeu.samsungcloud.tv/a/GB2.png", "https://tvpnlogopeu.samsungcloud.tv/a/GB2.png")]
+    [InlineData("https://other.example/resize?url=https://x.example/a.png&h=250", "https://other.example/resize?url=https://x.example/a.png&h=250")]
+    public void LogosSkipSamsungsResizer(string given, string expected) => Assert.Equal(expected, GuideImages.Normalize(given));
+
+    /// <summary>Every address in a saved copy of the real channel list, when LOGO_LIST names one.</summary>
+    [Fact]
+    public void NoRealLogoGoesThroughTheResizer()
+    {
+        if (Environment.GetEnvironmentVariable("LOGO_LIST") is not { Length: > 0 } file) { return; }
+        var regions = SamsungClient.ParseRegions(SamsungClient.Unpack(new MemoryStream(File.ReadAllBytes(file), 0, (int)new FileInfo(file).Length, true, true)));
+        var logos = regions.Values.SelectMany(r => r.Channels).Where(c => c.HasLogo).Select(c => GuideImages.Normalize(c.Logo)!).ToList();
+        Assert.True(logos.Count > 1000);
+        Assert.All(logos, l => Assert.StartsWith("https://tvpnlogop", l));
+    }
 }
