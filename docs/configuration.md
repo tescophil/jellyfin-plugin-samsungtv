@@ -51,6 +51,10 @@ Turn checks on or off, hide failing channels, how many failures in a row before 
 checked at once (3). Only a few channels can be opened at a time,
 so allow about four seconds a channel. Channels left out as duplicates aren't checked. The optional ffmpeg check is slower and not needed.
 
+**Make the first open of each channel fast** (on): the check also saves the details Jellyfin needs before it plays a channel. The
+first check takes a few MB of each channel; after that only new ones and those Jellyfin has cleared out, which it does after 30 days
+at most. Nothing is saved while somebody is watching a Samsung TV channel; the next check does the rest.
+
 ## Playback
 
 Video mode: **Copy** (default, almost no CPU) or re-encode everything to **720p** / **1080p** for servers whose

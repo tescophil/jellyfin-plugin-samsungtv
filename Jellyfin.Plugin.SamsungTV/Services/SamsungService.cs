@@ -25,6 +25,8 @@ public class SamsungService
     private readonly ChannelStore _store;
     private readonly SubtitleStore _subtitles;
     private readonly HealthChecker _checker;
+    private readonly StreamRemuxer _remuxer;
+    private readonly FirstOpen _firstOpen;
     private readonly ChannelDedupe _dedupe;
     private readonly GuideCache _guide;
     private readonly IHttpClientFactory _httpFactory;
@@ -33,11 +35,15 @@ public class SamsungService
     private int _rechecking;
     private volatile bool _lineupReady;
     private volatile bool _comparing;
+    private int _detailsSaved;
+    private int _detailsFailed;
 
     public SamsungService(
         SamsungClient client,
         ChannelStore store,
         HealthChecker checker,
+        StreamRemuxer remuxer,
+        FirstOpen firstOpen,
         SubtitleStore subtitles,
         GuideCache guide,
         IServerConfigurationManager config,
@@ -49,6 +55,8 @@ public class SamsungService
         _client = client;
         _store = store;
         _checker = checker;
+        _remuxer = remuxer;
+        _firstOpen = firstOpen;
         _subtitles = subtitles;
         _guide = guide;
         _logger = logger;
@@ -460,6 +468,7 @@ public class SamsungService
         using var gate = new SemaphoreSlim(Math.Clamp(cfg.CheckConcurrency, 1, 16));
         var done = 0;
         var total = channels.Count;
+        (_detailsSaved, _detailsFailed) = (0, 0);
 
         await Task.WhenAll(channels.Select(async channel =>
         {
@@ -491,6 +500,12 @@ public class SamsungService
                 progress.Report(10 + (85.0 * n / total));
             }
         })).ConfigureAwait(false);
+
+        if (_detailsSaved + _detailsFailed > 0)
+        {
+            Activity.Add(ActivityKind.Refresh, $"Saved the details of {_detailsSaved} channel{(_detailsSaved == 1 ? string.Empty : "s")} for Jellyfin, so opening them the first time is fast"
+                + (_detailsFailed > 0 ? $"; {_detailsFailed} didn't work and will be tried at the next check" : string.Empty));
+        }
 
         // Which channels have subtitles, from the same playlists and segments and a look into the WebVTT tracks.
         _subtitles.Update(subtitles, DateTime.UtcNow);
@@ -604,11 +619,46 @@ public class SamsungService
                 result = await _checker.CheckAsync(url, cfg.TreatEndlistAsFailure, cfg.DeepCheckWithFfmpeg, ct, trace, subtitles).ConfigureAwait(false);
             }
 
+            if (result.Ok && cfg.SaveDetailsAhead)
+            {
+                await SaveDetailsAsync(channel, url, cfg, ct).ConfigureAwait(false);
+            }
+
             return result;
         }
         catch (HttpRequestException ex)
         {
             return (false, ex.StatusCode == null ? "network error: " + ex.Message : ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Saves what Jellyfin needs to know before it plays the channel, from the session the check has just opened. Somebody
+    /// watching comes first: then it is left to the next check.
+    /// </summary>
+    private async Task SaveDetailsAsync(SamsungChannel channel, string url, PluginConfiguration cfg, CancellationToken ct)
+    {
+        if (ActiveStreams.Any)
+        {
+            return;
+        }
+
+        try
+        {
+            var configured = cfg.ServerBaseUrl?.Trim().TrimEnd('/');
+            var opening = _firstOpen.BeginAhead(
+                LiveTvRegistrar.PlaylistPath,
+                server => PlaylistBuilder.StreamUrl(string.IsNullOrEmpty(configured) ? server : configured, cfg, channel),
+                channel.Name);
+            if (await _remuxer.SaveDetailsAsync(url, channel.Name, opening, ct).ConfigureAwait(false) is { } saved)
+            {
+                Interlocked.Increment(ref saved ? ref _detailsSaved : ref _detailsFailed);
+            }
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            // It says nothing about whether the channel works.
+            _logger.LogDebug(ex, "Could not save the details of {Channel} ahead", channel.Name);
         }
     }
 
