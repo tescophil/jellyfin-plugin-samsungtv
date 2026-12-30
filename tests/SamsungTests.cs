@@ -146,4 +146,18 @@ public class SamsungTests
         var bytes = Encoding.UTF8.GetBytes(text);
         return new MemoryStream(bytes, 0, bytes.Length, true, true);
     }
+
+    /// <summary>The page's logos go through the plugin, with a signature its picture endpoint accepts.</summary>
+    [Fact]
+    public void PageLogosGoThroughThePlugin()
+    {
+        const string logo = "https://resizer.example/resize?url=https://logos.example/a.png&h=250";
+        var page = GuideImages.PageLogo("secret", logo)!;
+        Assert.StartsWith("/SamsungTV/image?u=", page);
+        var query = page[(page.IndexOf('?') + 1)..].Split('&').Select(p => p.Split('=')).ToDictionary(p => p[0], p => Uri.UnescapeDataString(p[1]));
+        Assert.Equal(logo, query["u"]);
+        Assert.True(GuideImages.SignatureOk("secret", query["u"], query["s"]));
+        Assert.Null(GuideImages.PageLogo("secret", null));
+        Assert.Null(GuideImages.PageLogo("secret", "not an address"));
+    }
 }

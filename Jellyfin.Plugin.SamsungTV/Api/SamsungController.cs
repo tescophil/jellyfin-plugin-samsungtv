@@ -660,7 +660,7 @@ public class SamsungController : ControllerBase
                 v.Channel.Name,
                 Region = v.Channel.RegionLabel(),
                 v.Group,
-                Logo = v.Channel.HasLogo ? v.Channel.Logo : null,
+                Logo = GuideImages.PageLogo(cfg.AccessKey, v.Channel.Logo),
                 v.Channel.Summary,
                 v.Included,
                 v.Overridden,
