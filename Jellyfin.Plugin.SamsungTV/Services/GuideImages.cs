@@ -25,7 +25,14 @@ public static partial class GuideImages
     [GeneratedRegex("%25(?=[0-9A-Fa-f]{2})")]
     private static partial Regex DoubleEscaped();
 
-    /// <summary>Undoes escaping applied twice ("%2520" becomes "%20"); other addresses come back unchanged.</summary>
+    /// <summary>Samsung's logo resizer: <c>https://tvpdotcomdynamiclogo(peu|pus).samsungcloud.tv/resize?url=(original)&amp;h=250</c>.</summary>
+    [GeneratedRegex(@"^https?://tvpdotcomdynamiclogo[a-z]*\.samsungcloud\.tv/resize\?(?:[^#]*&)?url=(?<original>[^&#]+)", RegexOptions.IgnoreCase)]
+    private static partial Regex LogoResizer();
+
+    /// <summary>
+    /// Undoes escaping applied twice ("%2520" becomes "%20"), and gives the original picture's address for one that goes
+    /// through Samsung's logo resizer, which now answers everyone with 403. Other addresses come back unchanged.
+    /// </summary>
     public static string? Normalize(string? url)
     {
         if (string.IsNullOrWhiteSpace(url))
@@ -37,6 +44,15 @@ public static partial class GuideImages
         for (var i = 0; i < 3 && url.Contains("%25", StringComparison.Ordinal) && DoubleEscaped().IsMatch(url); i++)
         {
             url = DoubleEscaped().Replace(url, "%");
+        }
+
+        if (LogoResizer().Match(url) is { Success: true } match)
+        {
+            var original = Uri.UnescapeDataString(match.Groups["original"].Value);
+            if (IsWebAddress(original))
+            {
+                return original;
+            }
         }
 
         return url;
@@ -52,7 +68,7 @@ public static partial class GuideImages
 
     /// <summary>
     /// The settings page's address for a channel's logo, relative to the server, or null when it has none. Through the
-    /// plugin, because Samsung's logo resizer answers web browsers with 403 while it serves the Jellyfin server.
+    /// plugin, so the page shows what the Jellyfin server itself can fetch.
     /// </summary>
     public static string? PageLogo(string accessKey, string? logo)
     {
