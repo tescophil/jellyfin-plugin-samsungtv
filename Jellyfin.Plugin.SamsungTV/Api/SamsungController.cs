@@ -36,6 +36,7 @@ public class SamsungController : ControllerBase
     private readonly HealthChecker _checker;
     private readonly PlaylistBuilder _builder;
     private readonly StreamRemuxer _remuxer;
+    private readonly FirstOpen _firstOpen;
     private readonly ITaskManager _taskManager;
     private readonly ISessionManager _sessions;
     private readonly ILiveTvManager _liveTv;
@@ -56,6 +57,7 @@ public class SamsungController : ControllerBase
         HealthChecker checker,
         PlaylistBuilder builder,
         StreamRemuxer remuxer,
+        FirstOpen firstOpen,
         ITaskManager taskManager,
         ISessionManager sessions,
         ILiveTvManager liveTv,
@@ -75,6 +77,7 @@ public class SamsungController : ControllerBase
         _checker = checker;
         _builder = builder;
         _remuxer = remuxer;
+        _firstOpen = firstOpen;
         _taskManager = taskManager;
         _sessions = sessions;
         _liveTv = liveTv;
@@ -268,6 +271,11 @@ public class SamsungController : ControllerBase
             return;
         }
 
+        var opening = _firstOpen.Begin(
+            LiveTvRegistrar.PlaylistPath,
+            [PlaylistBuilder.StreamUrl(BaseUrl(), Cfg, channel), $"{Request.Scheme}://{Request.Host}{Request.PathBase}{Request.Path}{Request.QueryString}"],
+            channel.Name);
+
         // Open the channel before answering, so a problem gives Jellyfin a clean error. Each time after that is a new session.
         string? firstUrl;
         try
@@ -305,7 +313,7 @@ public class SamsungController : ControllerBase
         var guard = StopWhenUnwatchedAsync(name, streamCts, running);
         try
         {
-            await _remuxer.CopyToAsync(GetUrl, Response.Body, name, streamCts.Token, running, () => _subtitles.Saw(channel.Key, SubtitleTrack.WebVtt, "HLS", DateTime.UtcNow)).ConfigureAwait(false);
+            await _remuxer.CopyToAsync(GetUrl, Response.Body, name, streamCts.Token, running, () => _subtitles.Saw(channel.Key, SubtitleTrack.WebVtt, "HLS", DateTime.UtcNow), opening).ConfigureAwait(false);
         }
         finally
         {
