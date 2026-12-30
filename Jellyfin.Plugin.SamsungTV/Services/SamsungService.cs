@@ -36,7 +36,7 @@ public class SamsungService
     private volatile bool _lineupReady;
     private volatile bool _comparing;
     private int _detailsSaved;
-    private int _detailsFailed;
+    private ConcurrentQueue<string> _detailsFailed = new();
 
     public SamsungService(
         SamsungClient client,
@@ -468,7 +468,7 @@ public class SamsungService
         using var gate = new SemaphoreSlim(Math.Clamp(cfg.CheckConcurrency, 1, 16));
         var done = 0;
         var total = channels.Count;
-        (_detailsSaved, _detailsFailed) = (0, 0);
+        (_detailsSaved, _detailsFailed) = (0, new ConcurrentQueue<string>());
 
         await Task.WhenAll(channels.Select(async channel =>
         {
@@ -501,10 +501,10 @@ public class SamsungService
             }
         })).ConfigureAwait(false);
 
-        if (_detailsSaved + _detailsFailed > 0)
+        if (_detailsSaved > 0 || !_detailsFailed.IsEmpty)
         {
             Activity.Add(ActivityKind.Refresh, $"Saved the details of {_detailsSaved} channel{(_detailsSaved == 1 ? string.Empty : "s")} for Jellyfin, so opening them the first time is fast"
-                + (_detailsFailed > 0 ? $"; {_detailsFailed} didn't work and will be tried at the next check" : string.Empty));
+                + (_detailsFailed.IsEmpty ? string.Empty : $"; {_detailsFailed.Count} didn't work and will be tried at the next check: {string.Join(", ", _detailsFailed.Order(StringComparer.OrdinalIgnoreCase).Take(20))}"));
         }
 
         // Which channels have subtitles, from the same playlists and segments and a look into the WebVTT tracks.
@@ -652,7 +652,14 @@ public class SamsungService
                 channel.Name);
             if (await _remuxer.SaveDetailsAsync(url, channel.Name, opening, ct).ConfigureAwait(false) is { } saved)
             {
-                Interlocked.Increment(ref saved ? ref _detailsSaved : ref _detailsFailed);
+                if (saved)
+                {
+                    Interlocked.Increment(ref _detailsSaved);
+                }
+                else
+                {
+                    _detailsFailed.Enqueue(channel.Name);
+                }
             }
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
