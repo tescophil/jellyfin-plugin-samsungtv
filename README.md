@@ -77,6 +77,8 @@ in the repo of code shared with the BBC, Pluto TV and Plex TV plugins.
   timetables. Regional and other-language versions, such as BBC One Wales, are never matched this way.
 - **Same channel, other name** (Duplicates tab) lists channels another service has under a name that can't be matched, such as
   "Manchester City" and "Man City 24/7". A UK list is built in.
+- **The same channel twice on Samsung TV**, under two names, is found by its guide: the names share a word and 90% or more of the
+  programmes are the same at the same times. One that works is kept.
 - **Always keep / always skip** lists override the check for single channels.
 - The **Duplicates** tab (Show advanced) lists every channel left out, which tuner has it, what matched and how it was found to work,
   plus channels that were kept because the other copy didn't work or only its name is similar.
