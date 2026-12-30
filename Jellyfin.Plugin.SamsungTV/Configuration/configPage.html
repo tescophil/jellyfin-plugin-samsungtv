@@ -1055,7 +1055,7 @@
                     var generated = ApiClient.getUrl('SamsungTV/icon/' + encodeURIComponent(c.Key) + '.png?v=' + iconVersion);
                     img.loading = 'lazy'; img.alt = ''; img.referrerPolicy = 'no-referrer';
                     img.onerror = function () { if (img.src !== generated) { img.src = generated; } else { img.style.display = 'none'; } };
-                    img.src = c.Logo || generated;
+                    img.src = c.Logo ? ApiClient.getUrl(c.Logo) : generated;
                     box.appendChild(img);
                     logoTd.appendChild(box); tr.appendChild(logoTd);
                     tr.appendChild(numberCell(c));
@@ -1529,7 +1529,7 @@
                     var generated = ApiClient.getUrl('SamsungTV/icon/' + encodeURIComponent(c.Key) + '.png?v=' + iconVersion);
                     img.loading = 'lazy'; img.alt = ''; img.referrerPolicy = 'no-referrer';
                     img.onerror = function () { if (img.src !== generated) { img.src = generated; } else { img.style.display = 'none'; } };
-                    img.src = c.Logo || generated;
+                    img.src = c.Logo ? ApiClient.getUrl(c.Logo) : generated;
                     box.appendChild(img); card.appendChild(box);
                     var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = c.Name; nm.title = c.Name; card.appendChild(nm);
                     if (l) {

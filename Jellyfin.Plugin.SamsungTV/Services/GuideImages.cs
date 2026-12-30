@@ -50,6 +50,16 @@ public static partial class GuideImages
     public static string ProxyUrl(string baseUrl, string accessKey, string url) =>
         $"{baseUrl}/SamsungTV/image?u={Uri.EscapeDataString(url)}&s={Sign(accessKey, url)}";
 
+    /// <summary>
+    /// The settings page's address for a channel's logo, relative to the server, or null when it has none. Through the
+    /// plugin, because Samsung's logo resizer answers web browsers with 403 while it serves the Jellyfin server.
+    /// </summary>
+    public static string? PageLogo(string accessKey, string? logo)
+    {
+        var url = Normalize(logo);
+        return IsWebAddress(url) ? ProxyUrl(string.Empty, accessKey, url!) : null;
+    }
+
     public static string Sign(string accessKey, string url)
     {
         var mac = HMACSHA256.HashData(Encoding.UTF8.GetBytes(accessKey ?? string.Empty), Encoding.UTF8.GetBytes(url));
