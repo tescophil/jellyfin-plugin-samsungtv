@@ -276,24 +276,10 @@ public class SamsungController : ControllerBase
             [PlaylistBuilder.StreamUrl(BaseUrl(), Cfg, channel), $"{Request.Scheme}://{Request.Host}{Request.PathBase}{Request.Path}{Request.QueryString}"],
             channel.Name);
 
-        // Open the channel before answering, so a problem gives Jellyfin a clean error. Each time after that is a new session.
-        string? firstUrl;
-        try
-        {
-            firstUrl = await _client.OpenAsync(channel, false, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or UriFormatException or InvalidOperationException)
-        {
-            _logger.LogWarning("Could not open {Channel}: {Error}", channel.Name, ex.Message);
-            Activity.Add(ActivityKind.Warning, "Could not open the stream: " + ex.Message, channel.Name);
-            Response.StatusCode = StatusCodes.Status502BadGateway;
-            return;
-        }
-
-        async Task<string> GetUrl(bool fresh, CancellationToken token) =>
-            Interlocked.Exchange(ref firstUrl, null) is { } first && !fresh
-                ? first
-                : await _client.OpenAsync(channel, false, token).ConfigureAwait(false);
+        // Each time is a new session.
+        // When it can't be opened, or the channel is dead, the viewer gets a message instead of an error: after a playback
+        // error Jellyfin's web player shows no picture on any channel until it is closed.
+        Task<string> GetUrl(bool fresh, CancellationToken token) => _client.OpenAsync(channel, false, token);
 
         var name = channel.Name;
         Response.StatusCode = StatusCodes.Status200OK;
@@ -313,7 +299,7 @@ public class SamsungController : ControllerBase
         var guard = StopWhenUnwatchedAsync(name, streamCts, running);
         try
         {
-            await _remuxer.CopyToAsync(GetUrl, Response.Body, name, streamCts.Token, running, () => _subtitles.Saw(channel.Key, SubtitleTrack.WebVtt, "HLS", DateTime.UtcNow), opening).ConfigureAwait(false);
+            await _remuxer.CopyToAsync(GetUrl, Response.Body, name, streamCts.Token, running, () => _subtitles.Saw(channel.Key, SubtitleTrack.WebVtt, "HLS", DateTime.UtcNow), opening, () => ChannelLogos.Card(channel)).ConfigureAwait(false);
         }
         finally
         {
