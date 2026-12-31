@@ -12,6 +12,8 @@ It is built on the same design as the [Pluto TV](https://github.com/tescophil/je
 
 ## What it does
 
+- **A message when a channel is down.** You see the channel's logo and "Sorry, this channel is temporarily unavailable"
+  instead of a playback error, and the channel starts by itself when it is back.
 - **One-click setup.** Install the plugin and restart Jellyfin. The plugin adds its own M3U tuner and XMLTV guide
   to Live TV, fetches the channels, checks them and loads the guide by itself.
 - **Your country's channels, and others too.** The UK by default; set other regions on the Lineup tab (Show advanced).
