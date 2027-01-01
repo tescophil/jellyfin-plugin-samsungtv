@@ -1,3 +1,4 @@
+using Jellyfin.Plugin.SamsungTV.Api;
 using Jellyfin.Plugin.SamsungTV.Services;
 using Jellyfin.Plugin.Shared.LiveTvRetry;
 using Jellyfin.Plugin.Shared.Subtitles;
@@ -44,6 +45,23 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
 
         // Keeps a browser's retry of one of the plugin's channels from turning into a full re-encode.
         var retry = new CopyOnRetryFilter(LiveTvRegistrar.PlaylistPath, (message, channel) => Activity.Add(ActivityKind.Stream, message, channel));
-        serviceCollection.Configure<MvcOptions>(o => o.Filters.Add(retry));
+
+        // Stops a re-encode the server can't do in real time, and shows that viewer a message. After the one above, as that
+        // can turn a re-encode into a copy.
+        var heavy = new TooHeavyFilter(new TooHeavyOptions
+        {
+            PlaylistPath = LiveTvRegistrar.PlaylistPath,
+            Enabled = () => Plugin.Instance?.Configuration.StopHeavyTranscodes == true,
+            Logo = (services, name) => services.GetRequiredService<ChannelStore>().GetChannels()
+                .FirstOrDefault(c => string.Equals(SamsungController.Listed(c.Name), SamsungController.Listed(name), StringComparison.OrdinalIgnoreCase)) is { } channel
+                    ? ChannelLogos.Card(channel)
+                    : null,
+            Report = (message, channel) => Activity.Add(ActivityKind.Warning, message, channel)
+        });
+        serviceCollection.Configure<MvcOptions>(o =>
+        {
+            o.Filters.Add(retry);
+            o.Filters.Add(heavy);
+        });
     }
 }
