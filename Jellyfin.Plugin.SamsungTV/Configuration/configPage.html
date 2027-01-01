@@ -710,6 +710,12 @@
                                 Applies to streams started after you save.
                             </div>
                         </div>
+                        <label class="emby-checkbox-label"><input id="StopHeavyTranscodes" type="checkbox" is="emby-checkbox" /><span>Stop transcodes this server can't keep up with</span></label>
+                        <div class="fieldDescription">
+                            When Jellyfin has to transcode a channel for a player (4K in a browser, for instance) and can't do
+                            it in real time, the whole server can grind to a halt. This stops it after a few seconds and shows that viewer a
+                            message instead. Others watching the channel, and recordings, aren't affected. It is tried again after a day.
+                        </div>
                     </fieldset>
                     <fieldset class="verticalSection">
                         <legend>Recordings</legend>
@@ -1563,7 +1569,7 @@
             var sourceFields = ['ChannelsUrl', 'GuideUrl', 'StreamUrl', 'UserAgent'];
             var textFields = ['Regions', 'ServerBaseUrl', 'VideoMode', 'ExcludeGroups', 'ExcludeChannels', 'CategoryRules', 'DuplicatePriority', 'DuplicateMatching', 'DuplicateSameChannels', 'DuplicateAlwaysKeep', 'DuplicateAlwaysSkip'].concat(sourceFields);
             var numFields = { GuideHours: 28, PlaceholderMinutes: 60, FailureThreshold: 2, CheckConcurrency: 3 };
-            var boolFields = ['FetchAllRegions', 'HealthChecksEnabled', 'DeepCheckWithFfmpeg', 'SaveDetailsAhead', 'TreatEndlistAsFailure', 'ExcludeFailingChannels', 'RefreshJellyfinGuide', 'SaveRecordingSubtitles', 'CaptureStreams', 'GuideProgrammePictures', 'DuplicateCheck', 'DuplicateRequireWorking', 'DuplicateCompareSchedules'];
+            var boolFields = ['FetchAllRegions', 'HealthChecksEnabled', 'DeepCheckWithFfmpeg', 'SaveDetailsAhead', 'TreatEndlistAsFailure', 'ExcludeFailingChannels', 'RefreshJellyfinGuide', 'SaveRecordingSubtitles', 'StopHeavyTranscodes', 'CaptureStreams', 'GuideProgrammePictures', 'DuplicateCheck', 'DuplicateRequireWorking', 'DuplicateCompareSchedules'];
 
             function syncNumberOptions() { el('numberOptions').classList.toggle('ptv-off', !el('ShowChannelNumbers').checked); }
             el('ShowChannelNumbers').addEventListener('change', syncNumberOptions);

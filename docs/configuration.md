@@ -60,6 +60,10 @@ at most. Nothing is saved while somebody is watching a Samsung TV channel; the n
 Video mode: **Copy** (default, almost no CPU) or re-encode everything to **720p** / **1080p** for servers whose
 transcoder struggles when the picture size changes. **Save subtitles with recordings** (on).
 
+**Stop transcodes this server can't keep up with** (on): when Jellyfin transcodes a channel for a player and falls more than four seconds
+behind real time with the CPU fully used, the plugin stops that transcode and shows the viewer a message. It remembers this for a day, or until
+Jellyfin restarts or its transcoding settings change. The Log tab says when it happens and how fast the transcode was.
+
 ## Sources
 
 The addresses of the channel list, the guide and the streams, the User-Agent, the server URL override and a stream
