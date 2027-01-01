@@ -56,6 +56,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
                 .FirstOrDefault(c => string.Equals(SamsungController.Listed(c.Name), SamsungController.Listed(name), StringComparison.OrdinalIgnoreCase)) is { } channel
                     ? ChannelLogos.Card(channel)
                     : null,
+            Memory = () => Plugin.Instance?.StateFile("too-heavy.json"),
             Report = (message, channel) => Activity.Add(ActivityKind.Warning, message, channel)
         });
         serviceCollection.Configure<MvcOptions>(o =>
