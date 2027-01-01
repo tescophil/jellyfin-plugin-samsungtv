@@ -282,7 +282,7 @@
                 <div id="streamsCard" class="ptv-card ptv-streams">
                     <h3><span class="material-icons sensors" aria-hidden="true"></span><span id="streamsTitle">Streaming now</span></h3>
                     <div class="ptv-tablescroll"><table id="streamTable" class="ptv-plain ptv-streamtable">
-                        <thead><tr><th></th><th>Channel</th><th>Status</th><th>Location</th><th>Duration</th><th>CPU</th><th>User</th><th>Device</th><th>Playback</th></tr></thead>
+                        <thead><tr><th></th><th>Channel</th><th>Status</th><th>Location</th><th>Duration</th><th title="The picture the channel itself sends, whatever the player gets">Source</th><th>CPU</th><th>User</th><th>Device</th><th>Playback</th></tr></thead>
                         <tbody id="streamRows"></tbody>
                     </table></div>
                     <div id="streamNone" class="ptv-empty" style="display:none">Nothing is streaming right now.</div>
@@ -1374,6 +1374,7 @@
                             td(tr, status.join(', '), statusSub.join(', ')).rowSpan = span;
                             td(tr, (s.Region || '').toUpperCase()).rowSpan = span;
                             td(tr, ago(s.Seconds || 0).replace(/^for /, '')).rowSpan = span;
+                            td(tr, s.Source || '-', s.SourceDetail).rowSpan = span;
                             // The plugin's own ffmpeg fetches the channel; Jellyfin runs more to re-encode or repackage it for players.
                             td(tr, s.FfmpegPid == null ? 'restarting' : !r.CpuReady ? 'measuring…' : pct((s.FeedCpu || 0) + (s.PlaybackCpu || 0)),
                                 s.PlaybackCpu ? 'feed ' + pct(s.FeedCpu || 0) + ' · playback ' + pct(s.PlaybackCpu) : null).rowSpan = span;
